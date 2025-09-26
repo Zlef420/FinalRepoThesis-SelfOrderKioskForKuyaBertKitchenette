@@ -46,7 +46,7 @@ const Settings = () => {
   const [isProcessingIntroAd, setIsProcessingIntroAd] = useState(false);
   const [introAdError, setIntroAdError] = useState("");
   const NUMBER_OF_AD_SLOTS = 3;
-  const INTRO_AD_BUCKET_NAME = "intro-advertisement-images";
+  const INTRO_AD_BUCKET_NAME = "advertisement_images";
 
   const fetchAccounts = async () => {
     try {
@@ -369,81 +369,69 @@ const Settings = () => {
     }
 
     try {
-      // Check if email already exists in the database
-      const { data: existingAccount, error: checkError } = await supabase
-        .from("account_table")
-        .select("email")
-        .eq("email", accountForm.email)
-        .single();
-
-      if (checkError && checkError.code !== "PGRST116") {
-        // PGRST116 means no rows found, which is what we want
-        console.error("Error checking for existing email:", checkError);
-        toast.error("Failed to verify email availability. Please try again.", {
-          id: "email-check-error",
+      // Create the user with role using the Edge Function
+      const { data: userData, error: createError } =
+        await supabase.functions.invoke("create-user", {
+          body: {
+            email: accountForm.email,
+            password: accountForm.password,
+            role: accountForm.role,
+          },
         });
-        return;
+
+      if (createError) {
+        // The function returned an error. Let's inspect the response.
+        if (
+          createError.context &&
+          typeof createError.context.json === "function"
+        ) {
+          const errorData = await createError.context.json();
+          throw new Error(
+            errorData.error || "An unknown error occurred in the function."
+          );
+        } else {
+          throw new Error(createError.message);
+        }
       }
 
-      // If existingAccount has data, it means the email already exists
-      if (existingAccount) {
-        toast.error("An account with this email address already exists!", {
-          id: "email-already-exists",
-        });
-        return;
-      }
-
-      // Original security check (keeping your existing logic)
-      const { error: selectError } = await supabase
+      // Store additional user information in account_table
+      const { error: insertError } = await supabase
         .from("account_table")
-        .select("security_question, security_answer")
-        .limit(1);
-
-      if (selectError && selectError.code !== "PGRST116") {
-        console.warn(
-          "Pre-insert select check for security_answer failed or column not found by select:",
-          selectError
-        );
-      } else if (!selectError) {
-        console.log(
-          "Pre-insert select check for security_answer was successful."
-        );
-      }
-
-      // Proceed with account creation
-      const { data, error } = await supabase.from("account_table").insert([
-        {
+        .insert({
+          id: userData.user.id,
           email: accountForm.email,
-          password: accountForm.password,
           role: accountForm.role,
           security_question: accountForm.securityQuestion,
           security_answer: accountForm.securityAnswer,
-        },
-      ]);
+          last_sign_in_at: userData.user.last_sign_in_at,
+        });
 
-      if (error) {
-        console.error("Error adding account:", error);
-        toast.error(`Failed to add account: ${error.message}`, {
-          id: "add-account-error",
+      if (insertError) {
+        console.error("Error adding account details:", insertError);
+        toast.error(`Failed to add account details: ${insertError.message}`, {
+          id: "add-account-details-error",
         });
-      } else {
-        toast.success("Account added successfully!", {
-          id: "add-account-success",
-        });
-        fetchAccounts(); // Refresh the accounts list
-        setAccountForm({
-          email: "",
-          role: "cashier",
-          password: "",
-          confirmPassword: "",
-          securityQuestion: "What was your first pet's name?",
-          securityAnswer: "",
-        });
+        return;
       }
+
+      toast.success("Account created successfully!", {
+        id: "add-account-success",
+      });
+
+      setAccountForm({
+        email: "",
+        role: "cashier",
+        password: "",
+        confirmPassword: "",
+        securityQuestion: "What was your first pet's name?",
+        securityAnswer: "",
+      });
+      fetchAccounts();
     } catch (error) {
-      console.error("Unexpected error adding account:", error);
-      toast.error("An unexpected error occurred. Please try again.", {
-        id: "add-account-unexpected-error",
+      console.error("Error creating account:", error);
+      // Display the specific error message from the function or a generic one
+      toast.error(`Failed to create account: ${error.message}`, {
+        id: "create-account-error",
       });
     }
   };
@@ -972,6 +960,7 @@ const Settings = () => {
                     <option value="What was the name of your elementary school?">
                       What was the name of your elementary school?
                     </option>
+                    <option value="What was your childhood nickname?"></option>
                     <option value="What was your childhood nickname?">
                       What was your childhood nickname?
                     </option>
