@@ -170,7 +170,26 @@ AS $$
 DECLARE
     old_data jsonb;
     new_data jsonb;
+    record_id_text text;
 BEGIN
+    -- Determine the record ID based on the operation and table
+    IF TG_OP = 'DELETE' THEN
+        CASE TG_TABLE_NAME
+            WHEN 'product_details' THEN record_id_text := OLD.product_id::text;
+            WHEN 'trans_table' THEN record_id_text := OLD.trans_id::text;
+            WHEN 'payment_table' THEN record_id_text := OLD.pymnt_id::text;
+            ELSE record_id_text := OLD.id::text;
+        END CASE;
+    ELSE -- INSERT or UPDATE
+        CASE TG_TABLE_NAME
+            WHEN 'product_details' THEN record_id_text := NEW.product_id::text;
+            WHEN 'trans_table' THEN record_id_text := NEW.trans_id::text;
+            WHEN 'payment_table' THEN record_id_text := NEW.pymnt_id::text;
+            ELSE record_id_text := NEW.id::text;
+        END CASE;
+    END IF;
+
+    -- Set old and new data based on the operation
     IF (TG_OP = 'DELETE') THEN
         old_data = to_jsonb(OLD);
         new_data = null;
@@ -182,6 +201,7 @@ BEGIN
         new_data = to_jsonb(NEW);
     END IF;
 
+    -- Insert into the audit log
     INSERT INTO public.audit_logs (
         user_id,
         action,
@@ -195,10 +215,7 @@ BEGIN
         auth.uid(),
         TG_OP,
         TG_TABLE_NAME,
-        CASE
-            WHEN TG_OP = 'DELETE' THEN OLD.id::text
-            ELSE COALESCE(NEW.id::text, NEW.product_id::text, NEW.trans_id::text, NEW.pymnt_id::text)
-        END,
+        record_id_text,
         old_data,
         new_data,
         current_setting('request.headers', true)::json->>'x-real-ip'

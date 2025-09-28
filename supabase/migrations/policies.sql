@@ -40,10 +40,22 @@ CREATE POLICY "Allow public read access to products" ON public.product_details
     USING (true);
 
 DROP POLICY IF EXISTS "Allow admin to manage products" ON public.product_details;
-CREATE POLICY "Allow admin to manage products" ON public.product_details
-    FOR ALL TO authenticated
+DROP POLICY IF EXISTS "Allow admin to insert products" ON public.product_details;
+DROP POLICY IF EXISTS "Allow admin to update products" ON public.product_details;
+DROP POLICY IF EXISTS "Allow admin to delete products" ON public.product_details;
+
+CREATE POLICY "Allow admin to insert products" ON public.product_details
+    FOR INSERT TO authenticated
+    WITH CHECK (get_user_role() = 'admin');
+
+CREATE POLICY "Allow admin to update products" ON public.product_details
+    FOR UPDATE TO authenticated
     USING (get_user_role() = 'admin')
     WITH CHECK (get_user_role() = 'admin');
+
+CREATE POLICY "Allow admin to delete products" ON public.product_details
+    FOR DELETE TO authenticated
+    USING (get_user_role() = 'admin');
 
 -- Transaction table policies
 DROP POLICY IF EXISTS "Allow authenticated users to view their transactions" ON public.trans_table;
