@@ -4,7 +4,8 @@ import Footer from "../components/Footer";
 import { useAuth } from "../context/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../supabaseClient";
-import toast from "react-hot-toast";
+import { toast } from "react-hot-toast";
+import { formatStatus } from "../utils/formatters";
 import {
   Search,
   RefreshCw,
@@ -505,7 +506,9 @@ const CashierScreen = () => {
   const handlePrint = async () => {
     if (!selectedTransaction) return;
 
-    const isPayable = selectedTransaction.PaymentStat === "Unpaid" || selectedTransaction.PaymentStat === "Pending";
+    const isPayable =
+      selectedTransaction.PaymentStat === "Unpaid" ||
+      selectedTransaction.PaymentStat === "Pending";
 
     if (isPayable) {
       const newRefNumber = generateRefNumber();
@@ -572,7 +575,7 @@ const CashierScreen = () => {
         toast.error(`Payment processing failed: ${errorMessage}`);
       }
     } else {
-      toast.info("Transaction already processed. Printing receipt only.");
+      toast("Transaction already processed. Printing receipt only.");
       window.print();
     }
   };
@@ -884,14 +887,14 @@ const CashierScreen = () => {
                                     : "text-gray-500"
                                 }`}
                               >
-                                {transaction.PaymentStat}
+                                {formatStatus(transaction.PaymentStat)}
                               </td>
                               <td
                                 className="p-2"
                                 onClick={(e) => e.stopPropagation()}
                               >
                                 <select
-                                  value={transaction.OrderStatus}
+                                  value={formatStatus(transaction.OrderStatus)}
                                   onChange={(e) =>
                                     handleOrderStatusChange(
                                       transaction.trans_id,

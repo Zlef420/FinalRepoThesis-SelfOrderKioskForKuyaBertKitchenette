@@ -25,8 +25,8 @@ const OrderReview = () => {
   {
     /* Get user information */
   }
-  const { currentEmail } = useAuth();
-  const user_id = currentEmail || "guest";
+  const { user } = useAuth(); // Use the user object from AuthContext
+  const user_id = user ? user.id : null; // Get user ID if logged in, otherwise null
 
   {
     /* Get CartContext data */
@@ -334,8 +334,9 @@ const OrderReview = () => {
     try {
       const order_number = currentOrderNumber;
       const total_amount = calculateTotal();
-      const paymentMethodString =
-        selectedPayment === "ewallet" ? "E-Wallet" : "Cash";
+      const orderTypeForDb = formatOrderTypeForDb(selectedOption);
+      const paymentMethodForDb =
+        selectedPayment === "ewallet" ? "gcash" : "cash";
 
       let ref_number = null;
       let paymentSource = null;
@@ -397,14 +398,14 @@ const OrderReview = () => {
         .insert({
           ref_number, // This will be the PayMongo ID for e-wallet, or null for cash
           order_number,
-          order_type: selectedOption,
+          order_type: orderTypeForDb,
           trans_date: new Date().toISOString().split("T")[0],
           trans_time: new Date().toISOString().split("T")[1].substring(0, 8),
-          order_status: "Pending",
-          pymnt_status: selectedPayment === "cash" ? "Unpaid" : "Pending",
-          pymnt_method: paymentMethodString,
+          order_status: "pending",
+          pymnt_status: "pending",
+          pymnt_method: paymentMethodForDb,
           total_amntdue: total_amount,
-          amount_paid: selectedPayment === "cash" ? 0 : total_amount,
+          amount_paid: 0, // Always 0 on creation, updated later
           user_id,
         })
         .select()
@@ -436,8 +437,8 @@ const OrderReview = () => {
             fk_trans_id: trans_id,
             pymnt_ref_id: ref_number ? ref_number : `cash_${order_number}`,
             order_number,
-            pymnt_mthod: paymentMethodString,
-            pymnt_status: "Pending",
+            pymnt_mthod: paymentMethodForDb,
+            pymnt_status: "pending",
             pymnt_amount: total_amount,
             pymnt_change: 0,
           });
@@ -567,7 +568,7 @@ const OrderReview = () => {
                         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between">
                           {/* Item name and price - Mobile layout */}
                           <div className="space-y-1 flex-1 min-w-0 mb-3 sm:mb-0">
-                            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:gap-2 sm:gap-4">
+                            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
                               <span className="font-semibold text-base sm:text-lg break-words">
                                 {item.name}
                               </span>
