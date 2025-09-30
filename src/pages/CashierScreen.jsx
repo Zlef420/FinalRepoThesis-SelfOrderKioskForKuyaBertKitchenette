@@ -6,6 +6,7 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "../supabaseClient";
 import { toast } from "react-hot-toast";
 import { formatStatus } from "../utils/formatters";
+import { getDbStatus, getUiStatus, getStatusColor } from "../utils/statusUtils";
 import {
   Search,
   RefreshCw,
@@ -504,57 +505,73 @@ const CashierScreen = () => {
   };
 
   const handlePrint = async () => {
-    if (!selectedTransaction) return;
+    if (!selectedTransaction) {
+      toast.error("No transaction selected");
+      return;
+    }
 
     const isPayable =
-      selectedTransaction.PaymentStat === "Unpaid" ||
-      selectedTransaction.PaymentStat === "Pending";
+      selectedTransaction.PaymentStat?.toLowerCase() === "unpaid" ||
+      selectedTransaction.PaymentStat?.toLowerCase() === "pending";
 
     if (isPayable) {
       const newRefNumber = generateRefNumber();
       const change = calculateChange();
 
       try {
+        console.log("Processing payment for transaction:", selectedTransaction);
+
+        // First update trans_table
         const { error: transError } = await supabase
           .from("trans_table")
           .update({
-            pymnt_status: "Paid",
-            order_status: "Waiting",
+            pymnt_status: "paid",
+            order_status: "preparing",
             amount_paid: selectedTransaction.TAmount,
             ref_number: newRefNumber,
           })
           .eq("trans_id", selectedTransaction.trans_id);
 
-        if (transError) throw transError;
+        if (transError) {
+          console.error("Error updating trans_table:", transError);
+          throw transError;
+        }
 
         const currentDate = new Date();
         const paymentData = {
-          fk_trans_id: selectedTransaction.trans_id,
+          fk_trans_id: Number(selectedTransaction.trans_id),
           pymnt_ref_id: newRefNumber,
           order_number: Number(selectedTransaction.ORN),
-          pymnt_mthod: "Cash",
-          pymnt_status: "Paid",
-          pymnt_amount: selectedTransaction.TAmount,
-          pymnt_change: change,
+          pymnt_mthod: "cash",
+          pymnt_status: "paid",
+          pymnt_amount: Number(selectedTransaction.TAmount),
+          pymnt_change: Number(change),
           pymnt_date: currentDate.toISOString().split("T")[0],
           pymnt_time: currentDate.toTimeString().split(" ")[0],
         };
+
+        console.log("Inserting payment record:", paymentData);
 
         const { error: paymentError } = await supabase
           .from("payment_table")
           .insert(paymentData);
 
-        if (paymentError) throw paymentError;
+        if (paymentError) {
+          console.error("Error inserting payment:", paymentError);
+          throw paymentError;
+        }
 
+        console.log("Payment completed successfully");
         toast.success("Payment completed and recorded successfully");
 
         const updatedTransactionForState = {
           ...selectedTransaction,
-          PaymentStat: "Paid",
-          OrderStatus: "Waiting",
+          PaymentStat: "paid",
+          OrderStatus: "preparing",
           RefNum: newRefNumber,
         };
 
+        // Update local state
         setSelectedTransaction(updatedTransactionForState);
         setAllTransactions((prev) =>
           prev.map((t) =>
@@ -564,11 +581,16 @@ const CashierScreen = () => {
           )
         );
 
-        setTimeout(() => {
-          window.print();
-          setSelectedTransaction(null);
-          setCashAmount("");
-        }, 300);
+        // Trigger print after state updates
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        window.print();
+
+        // Clear selection and amount after successful print
+        setSelectedTransaction(null);
+        setCashAmount("");
+
+        // Refresh transactions to ensure we have the latest data
+        fetchTransactions();
       } catch (error) {
         console.error("Error processing payment:", error);
         const errorMessage = error.message || "An unknown error occurred.";
@@ -580,7 +602,7 @@ const CashierScreen = () => {
     }
   };
 
-  const handleOrderStatusChange = async (transId, newStatus) => {
+  const handleOrderStatusChange = async (transId, newUiStatus) => {
     const transactionToUpdate = allTransactions.find(
       (t) => t.trans_id === transId
     );
@@ -591,9 +613,13 @@ const CashierScreen = () => {
       return;
 
     try {
+      // Convert UI status to database status
+      const dbStatus = getDbStatus(newUiStatus);
+      console.log("Updating status:", { transId, newUiStatus, dbStatus });
+
       const { error } = await supabase
         .from("trans_table")
-        .update({ order_status: newStatus })
+        .update({ order_status: dbStatus })
         .eq("trans_id", transId);
 
       if (error) {
@@ -602,13 +628,14 @@ const CashierScreen = () => {
         return;
       }
 
+      // Update local state
       setAllTransactions((prevTransactions) =>
         prevTransactions.map((t) =>
-          t.trans_id === transId ? { ...t, OrderStatus: newStatus } : t
+          t.trans_id === transId ? { ...t, OrderStatus: dbStatus } : t
         )
       );
 
-      toast.success(`Order status updated to ${newStatus}`);
+      toast.success(`Order status updated to ${newUiStatus}`);
     } catch (error) {
       console.error("Unexpected error updating order status:", error);
       toast.error("An error occurred while updating order status");
@@ -880,9 +907,11 @@ const CashierScreen = () => {
                               <td className="p-2">{transaction.RefNum}</td>
                               <td
                                 className={`p-2 font-medium ${
-                                  transaction.PaymentStat === "Paid"
-                                    ? "text-green-600"
-                                    : transaction.PaymentStat === "Pending"
+                                  transaction.PaymentStat?.toLowerCase() ===
+                                  "paid"
+                                    ? "text-green-600 font-semibold"
+                                    : transaction.PaymentStat?.toLowerCase() ===
+                                      "pending"
                                     ? "text-orange-500"
                                     : "text-gray-500"
                                 }`}
@@ -894,7 +923,7 @@ const CashierScreen = () => {
                                 onClick={(e) => e.stopPropagation()}
                               >
                                 <select
-                                  value={formatStatus(transaction.OrderStatus)}
+                                  value={getUiStatus(transaction.OrderStatus)}
                                   onChange={(e) =>
                                     handleOrderStatusChange(
                                       transaction.trans_id,
@@ -906,16 +935,14 @@ const CashierScreen = () => {
                                     isCancelled
                                       ? "bg-gray-200 text-gray-500 cursor-not-allowed"
                                       : transaction.OrderStatus?.toLowerCase() ===
-                                          "waiting" ||
-                                        transaction.OrderStatus?.toLowerCase() ===
-                                          "pending"
+                                        "preparing"
+                                      ? "text-blue-600 border-blue-300 bg-blue-50 font-medium"
+                                      : transaction.OrderStatus?.toLowerCase() ===
+                                        "completed"
+                                      ? "text-green-600 border-green-300 bg-green-50 font-medium"
+                                      : transaction.OrderStatus?.toLowerCase() ===
+                                        "pending"
                                       ? "text-yellow-600 border-yellow-300 bg-yellow-50"
-                                      : transaction.OrderStatus?.toLowerCase() ===
-                                        "in progress"
-                                      ? "text-blue-600 border-blue-300 bg-blue-50"
-                                      : transaction.OrderStatus?.toLowerCase() ===
-                                        "done"
-                                      ? "text-green-600 border-green-300 bg-green-50"
                                       : "text-gray-700 border-gray-300 bg-gray-50"
                                   }`}
                                 >
