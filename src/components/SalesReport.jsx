@@ -21,7 +21,7 @@ const SalesReport = () => {
     const { data: transactions, error } = await supabase
       .from("trans_table")
       .select("trans_date, total_amntdue")
-      .eq("pymnt_status", "Paid");
+      .eq("pymnt_status", "paid");
 
     if (error) {
       console.error("Error fetching summary data:", error);
@@ -41,7 +41,13 @@ const SalesReport = () => {
     let yearlySales = 0;
 
     transactions.forEach((trans) => {
-      const transDate = new Date(trans.trans_date);
+      // Normalize trans_date to remove time part and avoid timezone issues
+      const transactionDate = new Date(trans.trans_date);
+      const transDate = new Date(
+        transactionDate.getUTCFullYear(),
+        transactionDate.getUTCMonth(),
+        transactionDate.getUTCDate()
+      );
       if (transDate >= today) dailySales += trans.total_amntdue;
       if (transDate >= startOfWeek) weeklySales += trans.total_amntdue;
       if (transDate >= startOfMonth) monthlySales += trans.total_amntdue;
@@ -85,7 +91,10 @@ const SalesReport = () => {
         startDate = null;
     }
 
-    let transactionIdsQuery = supabase.from("trans_table").select("trans_id").eq("pymnt_status", "Paid");
+    let transactionIdsQuery = supabase
+      .from("trans_table")
+      .select("trans_id")
+      .eq("pymnt_status", "paid");
     if (startDate) {
       transactionIdsQuery = transactionIdsQuery.gte("trans_date", startDate);
     }
@@ -123,9 +132,12 @@ const SalesReport = () => {
   }, []);
 
   useEffect(() => {
-    setLoading(true);
-    fetchSummaryData();
-    setLoading(false);
+    const loadData = async () => {
+      setLoading(true);
+      await fetchSummaryData();
+      setLoading(false);
+    };
+    loadData();
   }, [fetchSummaryData]);
 
   useEffect(() => {
