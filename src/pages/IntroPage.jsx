@@ -101,7 +101,7 @@ function IntroPage() {
                   <img
                     src={item.image}
                     alt="Advertisement"
-                    className="w-full h-full object-contain"
+                    className="w-full h-full object-obtain"
                   />
                 </div>
               ))
