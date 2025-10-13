@@ -1,39 +1,57 @@
--- Function to get next daily order number
+-- Function to get the next daily order number (for display purposes)
 CREATE OR REPLACE FUNCTION get_next_daily_order_number()
-RETURNS numeric
-LANGUAGE plpgsql
+RETURNS NUMERIC
 SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
-    max_daily_seq_num numeric;
-    today_order_count bigint;
-    ph_time timestamptz;
+    next_order_number NUMERIC;
 BEGIN
-    -- Get current time in Philippines timezone
-    ph_time := now() AT TIME ZONE 'Asia/Manila';
-    
-    -- Check if there are any orders today
-    SELECT COUNT(*)
-    INTO today_order_count
+    -- Get the max order number for the current date and add 1
+    SELECT COALESCE(MAX(order_number), 0) + 1
+    INTO next_order_number
     FROM trans_table
-    WHERE trans_date = ph_time::date;
-    
-    -- If no orders today, return 1
-    IF today_order_count = 0 THEN
-        RETURN 1;
-    END IF;
+    WHERE trans_date = CURRENT_DATE;
 
-    -- Get the max order number for today
-    SELECT COALESCE(MAX(order_number), 0)
-    INTO max_daily_seq_num
-    FROM trans_table
-    WHERE 
-        trans_date = ph_time::date;
-
-    RETURN max_daily_seq_num + 1;
+    RETURN next_order_number;
 END;
-$$;
+$$ LANGUAGE plpgsql;
+
+-- Function to set the daily order number using a trigger
+CREATE OR REPLACE FUNCTION set_daily_order_number()
+RETURNS TRIGGER AS $$
+DECLARE
+    current_max_order_number NUMERIC;
+    lock_key BIGINT;
+BEGIN
+    -- Generate a unique lock key for the current date
+    lock_key := to_char(CURRENT_DATE, 'YYYYMMDD')::BIGINT;
+
+    -- Acquire a transaction-level advisory lock
+    PERFORM pg_advisory_xact_lock(lock_key);
+
+    -- Get the max order number for the current date
+    SELECT COALESCE(MAX(order_number), 0)
+    INTO current_max_order_number
+    FROM trans_table
+    WHERE trans_date = CURRENT_DATE;
+
+    -- Set the new order number
+    NEW.order_number := current_max_order_number + 1;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+-- Drop the old function if it exists
+DROP FUNCTION IF EXISTS get_next_daily_order_number();
+
+-- Create the trigger to set the order number before insert
+DROP TRIGGER IF EXISTS before_insert_trans_table ON trans_table;
+CREATE TRIGGER before_insert_trans_table
+BEFORE INSERT ON trans_table
+FOR EACH ROW
+EXECUTE FUNCTION set_daily_order_number();
 
 -- Function to update payment status on successful payment
 CREATE OR REPLACE FUNCTION update_payment_on_success(p_payment_ref_id text)
@@ -267,3 +285,13 @@ BEGIN
   );
 END;
 $$;
+
+-- Correct daily order numbering with composite unique constraint
+-- First, drop foreign key references to order_number if they exist
+ALTER TABLE payment_table DROP CONSTRAINT IF EXISTS payment_table_order_number_fkey;
+
+-- Drop the existing unique constraint on order_number alone if it exists
+ALTER TABLE trans_table DROP CONSTRAINT IF EXISTS trans_table_order_number_key;
+
+-- Add composite unique constraint for (trans_date, order_number)
+ALTER TABLE trans_table ADD CONSTRAINT trans_table_trans_date_order_number_key UNIQUE (trans_date, order_number);

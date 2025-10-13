@@ -15,6 +15,7 @@ import { CartContext } from "../context/CartContext";
 import { supabase } from "../supabaseClient";
 import { useAuth } from "../context/AuthContext";
 import toast from "react-hot-toast";
+import { formatOrderTypeForDb } from "../utils/formatters";
 
 {
   /* OrderReview component */
@@ -94,44 +95,6 @@ const OrderReview = () => {
   const [showDeleteAllModal, setShowDeleteAllModal] = useState(false);
   const [itemToDelete, setItemToDelete] = useState(null);
   const [isProcessing, setIsProcessing] = useState(false); // State to handle payment processing
-
-  {
-    /* Order number state */
-  }
-  const [currentOrderNumber, setCurrentOrderNumber] = useState(null);
-
-  {
-    /* Fetch and set the order number */
-  }
-  useEffect(() => {
-    const fetchOrderNumber = async () => {
-      try {
-        const { data: orderNumData, error: orderNumError } = await supabase.rpc(
-          "get_next_daily_order_number"
-        );
-
-        if (orderNumError) {
-          throw orderNumError;
-        }
-        setCurrentOrderNumber(orderNumData);
-      } catch (error) {
-        console.error("Error fetching order number:", error);
-        toast.error("Failed to get an order number. Please try again.");
-        setCurrentOrderNumber(null);
-      }
-    };
-
-    if (localItems.length > 0) {
-      fetchOrderNumber();
-    } else {
-      setCurrentOrderNumber(null);
-    }
-  }, [localItems.length]);
-
-  console.log(
-    "[ReviewOrder RENDER] currentOrderNumber state:",
-    currentOrderNumber
-  );
 
   {
     /* Sync items to localStorage */
@@ -322,17 +285,10 @@ const OrderReview = () => {
       toast.error("Please select a payment method.");
       return;
     }
-    if (currentOrderNumber === null || currentOrderNumber === undefined) {
-      toast.error(
-        "Order number is not available. Please wait or try refreshing."
-      );
-      return;
-    }
 
     setIsProcessing(true); // Disable the button
 
     try {
-      const order_number = currentOrderNumber;
       const total_amount = calculateTotal();
       const orderTypeForDb = formatOrderTypeForDb(selectedOption);
       const paymentMethodForDb =
@@ -397,7 +353,6 @@ const OrderReview = () => {
         .from("trans_table")
         .insert({
           ref_number, // This will be the PayMongo ID for e-wallet, or null for cash
-          order_number,
           order_type: orderTypeForDb,
           trans_date: new Date().toISOString().split("T")[0],
           trans_time: new Date().toISOString().split("T")[1].substring(0, 8),
@@ -413,6 +368,7 @@ const OrderReview = () => {
 
       if (transError) throw transError;
       const trans_id = transData.trans_id;
+      const order_number = transData.order_number; // Get the order number from the insert result
 
       // Insert order items
       const itemsToInsert = localItems.map((item) => ({
@@ -532,12 +488,6 @@ const OrderReview = () => {
                 <h1 className="text-2xl sm:text-3xl font-bold text-white">
                   Review your Order
                 </h1>
-                {/* Display currentOrderNumber */}
-                {currentOrderNumber !== null && (
-                  <span className="text-lg sm:text-xl font-bold text-white">
-                    Order #{currentOrderNumber}
-                  </span>
-                )}
               </div>
             </div>
             {/* Order Items List - Mobile Scrollable */}

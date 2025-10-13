@@ -126,6 +126,36 @@ const MenuList = ({ searchTerm, setSearchTerm }) => {
 
     try {
       {
+        /* Check if product has been ordered */
+      }
+      console.log(
+        "[Delete] Checking if product has been ordered. Product ID:",
+        selectedItem.id
+      );
+      const { data: transItems, error: checkError } = await supabase
+        .from("trans_items_table")
+        .select("trans_item_id")
+        .eq("fk_prod_id", selectedItem.id)
+        .limit(1);
+
+      if (checkError) {
+        console.error("Error checking product usage:", checkError);
+        toast.error("Failed to check if product can be deleted.");
+        setShowDeleteModal(false);
+        setSelectedItem(null);
+        return;
+      }
+
+      if (transItems && transItems.length > 0) {
+        toast.error(
+          `Cannot delete ${selectedItem.name} as it has been ordered. Mark as Sold Out instead.`
+        );
+        setShowDeleteModal(false);
+        setSelectedItem(null);
+        return;
+      }
+
+      {
         /* Delete image from Supabase Storage if it exists */
       }
       if (selectedItem.image) {
