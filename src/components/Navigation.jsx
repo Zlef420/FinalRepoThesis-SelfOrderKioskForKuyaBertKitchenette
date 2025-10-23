@@ -14,9 +14,9 @@ function Navigation({ onItemClick }) {
     "Chicken",
     "Chicken Wings",
     "Dessert",
-    "Milk Tea & Coffee",
+    "Milk Tea",
     "Noodles",
-    "Pasta & Sides",
+    "Pasta",
     "Pork",
     "Rice",
     "Rice Meals",
@@ -40,7 +40,10 @@ function Navigation({ onItemClick }) {
     >
       {/* Close button - mobile only */}
       <div className="md:hidden flex justify-end p-2">
-        <button className="p-1 text-white" onClick={() => onItemClick && onItemClick()}>
+        <button
+          className="p-1 text-white"
+          onClick={() => onItemClick && onItemClick()}
+        >
           <X size={24} />
         </button>
       </div>

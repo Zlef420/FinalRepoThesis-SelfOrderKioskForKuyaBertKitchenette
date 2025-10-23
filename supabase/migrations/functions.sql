@@ -1,4 +1,4 @@
--- Function to get the next daily order number (for display purposes)
+-- Add function for OrderSummary to fetch next order number
 CREATE OR REPLACE FUNCTION get_next_daily_order_number()
 RETURNS NUMERIC
 SECURITY DEFINER
