@@ -26,8 +26,8 @@ const OrderReview = () => {
   {
     /* Get user information */
   }
-  const { user } = useAuth(); // Use the user object from AuthContext
-  const user_id = user ? user.id : null; // Get user ID if logged in, otherwise null
+  const { currentEmail, sessions } = useAuth(); // Get auth state
+  const user_id = currentEmail && sessions[currentEmail] ? sessions[currentEmail].id : null; // Derive user_id or null
 
   {
     /* Get CartContext data */

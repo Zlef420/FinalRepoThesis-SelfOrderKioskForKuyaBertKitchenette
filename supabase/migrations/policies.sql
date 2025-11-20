@@ -142,3 +142,17 @@ CREATE POLICY "Allow admins to manage audit logs" ON public.audit_logs
     FOR ALL TO authenticated
     USING (get_user_role() = 'admin')
     WITH CHECK (get_user_role() = 'admin');
+
+-- Allow anonymous access for Kiosk mode (ReviewOrder.jsx)
+-- Transaction Table
+CREATE POLICY "Allow anon insert" ON public.trans_table FOR INSERT TO anon WITH CHECK (true);
+CREATE POLICY "Allow anon select" ON public.trans_table FOR SELECT TO anon USING (true);
+
+-- Transaction Items Table
+CREATE POLICY "Allow anon insert" ON public.trans_items_table FOR INSERT TO anon WITH CHECK (true);
+CREATE POLICY "Allow anon select" ON public.trans_items_table FOR SELECT TO anon USING (true);
+
+-- Payment Table
+CREATE POLICY "Allow anon insert" ON public.payment_table FOR INSERT TO anon WITH CHECK (true);
+CREATE POLICY "Allow anon select" ON public.payment_table FOR SELECT TO anon USING (true);
+
