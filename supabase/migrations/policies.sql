@@ -147,6 +147,7 @@ CREATE POLICY "Allow admins to manage audit logs" ON public.audit_logs
 -- Transaction Table
 CREATE POLICY "Allow anon insert" ON public.trans_table FOR INSERT TO anon WITH CHECK (true);
 CREATE POLICY "Allow anon select" ON public.trans_table FOR SELECT TO anon USING (true);
+CREATE POLICY "Allow anon update" ON public.trans_table FOR UPDATE TO anon USING (true);
 
 -- Transaction Items Table
 CREATE POLICY "Allow anon insert" ON public.trans_items_table FOR INSERT TO anon WITH CHECK (true);
