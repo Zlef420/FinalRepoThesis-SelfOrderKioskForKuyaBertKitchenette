@@ -1,40 +1,11 @@
-import React from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 
-const ProtectedRoute = ({ children, allowedRole }) => {
-  {/* Get auth context */}
-  const { isAuthenticated, getRole, currentEmail } = useAuth();
-  
-
-  console.log("ProtectedRoute check:", { currentEmail, allowedRole });
-
-  {/* Check if user is logged in */}
-  if (!currentEmail) {
-    console.log("No currentEmail, redirecting to /");
-    return <Navigate to="/" replace />;
-  }
-
-  {/* Verify authentication */}
-  const isUserAuthenticated = isAuthenticated(currentEmail);
-  if (!isUserAuthenticated) {
-    console.log(`Not authenticated for ${currentEmail}, redirecting to /`);
-    return <Navigate to="/" replace />;
-  }
-
-  {/* Check user role */}
-  if (allowedRole) {
-    const userRole = getRole(currentEmail);
-    if (userRole !== allowedRole) {
-      console.log(
-        `Role mismatch: expected ${allowedRole}, got ${userRole}, redirecting to /`
-      );
-      return <Navigate to="/" replace />;
-    }
-  }
-
-  console.log("Access granted:", { currentEmail, userRole: getRole(currentEmail) });
+export default function ProtectedRoute({ children, allowedRole }) {
+  const { user, loading } = useAuth();
+  if (loading) return <main className="page">Checking your session…</main>;
+  if (!user) return <Navigate to="/login" replace />;
+  if (allowedRole === "admin" && user.role !== "admin")
+    return <Navigate to="/cashier-screen" replace />;
   return children;
-};
-
-export default ProtectedRoute;
+}

@@ -1,142 +1,54 @@
-# Self-Order Kiosk
+# Kuya Bert self-order kiosk
 
-This project is a self-ordering kiosk system built with React, Vite, Tailwind CSS, and Supabase.
+A self-hosted ordering system for a restaurant: customer ordering, cashier payments, order preparation, menu management, staff accounts, and receipts. React serves the screens; a local Node.js server stores the shared data in SQLite. There is no Supabase account, paid service, database subscription, or expiring hosted database requirement.
 
-## Getting Started
+## Does it work without internet?
 
-These instructions will get you a copy of the project up and running on your local machine for development and testing purposes.
+**Yes, while the local server is running and devices can reach it.** One computer runs the app and database. Kiosks and cashier devices open it in their browsers over the same router/Wi-Fi or Ethernet network (LAN). That router does not need an internet connection. A single computer can also run everything at `localhost` without a router.
 
-### Prerequisites
+Internet is needed initially to obtain Node.js and install the project dependencies, and later if you choose to download updates. Cash payments work offline. Online wallet and card providers require internet and are not included in this version.
 
-- Node.js (https://nodejs.org/en/download)
-- A Supabase account https://supabase.com/
-- Visual Studio Code https://code.visualstudio.com/
+If the server computer is turned off, or a device loses its LAN connection, that device cannot submit orders or record payments. A saved cart is not a submitted order. Keep the server powered on and prevent sleep during operating hours. SQLite runs on the server's local drive; do not put its database file on a shared network drive.
 
-### Installation
+## First setup
 
-1. **Clone the repository:**
+1. Install **Node.js 24 LTS** (the app uses its built-in SQLite support).
+2. Open a terminal in this project and install the dependencies once:
 
-   ```bash
-   git clone https://github.com/Zlef420/FinalRepoThesis-SelfOrderKioskForKuyaBertKitchenette.git
-   cd self-order-kiosk/frontend
-   ```
-
-2. **Install dependencies:**
-
-   ```bash
+   ```sh
    npm install
    ```
 
-3. **Set up your Supabase environment variables:**
+3. Build and start the restaurant server:
 
-   Create a new file named `.env` in the `frontend` directory.
-
-4. **Add your Supabase credentials to the `.env` file:**
-
-   You can find your Project URL and anon key in your Supabase project's API settings.
-
-   - Go to your Supabase project.
-   - In the left sidebar, click the **Settings** icon (the gear icon).
-   - Click on **API**.
-   - Under **Project API keys**, you will find your `anon` `public` key.
-   - Under **Configuration**, you will find your Project **URL**.
-
-   Your `.env` file should look like this:
-
-   ```
-   VITE_SUPABASE_URL="YOUR_SUPABASE_PROJECT_URL"
-   VITE_SUPABASE_ANON_KEY="YOUR_SUPABASE_ANON_KEY"
+   ```sh
+   npm run build
+   npm start
    ```
 
-   Replace `"YOUR_SUPABASE_PROJECT_URL"` and `"YOUR_SUPABASE_ANON_KEY"` with your actual Supabase credentials.
+4. On that same computer, open **http://localhost:3001/setup**. Create your administrator using an email address and a password of at least 10 characters. There is no default password. Initial setup is allowed only from the server computer, and cannot be repeated after the first account exists.
+5. Sign in and add the real menu, prices, and locally uploaded images. The database starts empty. Create cashier accounts from the administrator screen.
+6. Leave the terminal running. On other devices, open **`http://SERVER-IP:3001`**, replacing `SERVER-IP` with the server computer's private IPv4 address. See [LAN operation](docs/OPERATIONS.md) for firewall and network instructions.
 
-5. **Run the development server:**
+The default data directory is `data/`, including `kiosk.sqlite` and `uploads/`. It is excluded from Git. Updating or rebuilding the interface does not require deleting this folder. Never delete it to troubleshoot a connection problem.
 
-   ```bash
-   npm run dev
-   ```
+On Windows, after installing the dependencies, you can double-click **Start-Kiosk.cmd** for daily use. It builds the website locally and starts the server without downloading anything. Keep its window open; press Ctrl+C to stop.
 
-   The application will be available at `http://localhost:5173` (or another port if 5173 is in use).
+## Development and checks
 
-## Database Setup
-
-After setting up your Supabase project, you'll need to create the necessary tables. You can do this by running the following SQL queries in the Supabase SQL Editor:
-
-### `account_table`
-
-```sql
-CREATE TABLE account_table (
-  id SERIAL PRIMARY KEY,
-  username TEXT NOT NULL,
-  password TEXT NOT NULL,
-  role TEXT NOT NULL,
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-);
+```sh
+npm run dev
+npm run lint
+npm test
+npm run build
 ```
 
-### `product_details`
+Development starts both the API and the Vite interface, restricted to this computer. Open the URL printed by Vite, normally `http://localhost:5173`. Frontend edits reload automatically; restart development after backend changes. Use `npm start` after a build for everyday LAN use. Tests create isolated temporary databases and do not alter restaurant data.
 
-```sql
-CREATE TABLE product_details (
-  id SERIAL PRIMARY KEY,
-  prod_name TEXT NOT NULL,
-  prod_price NUMERIC NOT NULL,
-  prod_description TEXT,
-  prod_img TEXT,
-  prod_category TEXT,
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-);
-```
+## Backups and migration
 
-### `trans_table`
+- [Operations, backup, and restore](docs/OPERATIONS.md): daily use, what to copy, and how to recover.
+- [Move an existing Supabase menu](docs/MIGRATION.md): validate and import a product JSON export with a dry run first.
+- [Local API contract](API-CONTRACT.md): routes, roles, and order/payment rules.
 
-```sql
-CREATE TABLE trans_table (
-  id SERIAL PRIMARY KEY,
-  trans_id TEXT NOT NULL,
-  trans_date DATE NOT NULL,
-  trans_time TIME NOT NULL,
-  trans_type TEXT NOT NULL,
-  trans_status TEXT NOT NULL,
-  trans_total_amount NUMERIC NOT NULL,
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-);
-```
-
-### `trans_items_table`
-
-```sql
-CREATE TABLE trans_items_table (
-  id SERIAL PRIMARY KEY,
-  trans_id TEXT NOT NULL,
-  prod_id INTEGER REFERENCES product_details(id),
-  prod_quantity INTEGER NOT NULL,
-  prod_total_price NUMERIC NOT NULL,
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-);
-```
-
-### `payment_table`
-
-```sql
-CREATE TABLE payment_table (
-  id SERIAL PRIMARY KEY,
-  trans_id TEXT NOT NULL,
-  payment_method TEXT NOT NULL,
-  payment_status TEXT NOT NULL,
-  payment_amount NUMERIC NOT NULL,
-  payment_date DATE NOT NULL,
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-);
-```
-
-### `intro_advertisements`
-
-```sql
-CREATE TABLE intro_advertisements (
-  id SERIAL PRIMARY KEY,
-  ad_name TEXT NOT NULL,
-  ad_img_url TEXT NOT NULL,
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-);
-```
+Existing Supabase data has **not** been migrated automatically. Preserve your original exports. The included importer handles menu products only; old accounts, order history, payment records, and hosted image files need separate handling described in the migration guide.

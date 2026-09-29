@@ -25,3 +25,12 @@ dist-ssr
 .env
 .env.local
 
+# Local business data and snapshots
+data/
+.test-data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+backups/
+coverage/
+

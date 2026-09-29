@@ -1,64 +1,32 @@
-import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { HelpCircle, LogIn } from "lucide-react";
-import HowItWorks from "./HowItWorks";
-import LoginForm from "./LoginForm";
-import clickSound from "../assets/notifsound.mp3";
+import { Link } from "react-router-dom";
+import { ChefHat, LogIn } from "lucide-react";
+import { useAuth } from "../context/AuthContext";
 
-function Header() {
-  const navigate = useNavigate();
-  const [isHowItWorksVisible, setIsHowItWorksVisible] = useState(false);
-  const [isLoginFormVisible, setIsLoginFormVisible] = useState(false);
-
-  const playSound = () => {
-    const audio = new Audio(clickSound);
-    audio.play();
-  };
-
-  const handleLoginClick = () => {
-    playSound();
-    setIsLoginFormVisible(true);
-  };
-
+export default function Header() {
+  const { user } = useAuth();
   return (
-    <>
-      <header className="bg-customOrange text-white px-4 py-3 flex justify-between items-center sticky top-0 left-0 right-0 z-10">
-        <h1
-          className="pl-5 font-bold text-lg cursor-pointer"
-          onClick={() => navigate("/")}
-        >
-          Kuya Bert
-        </h1>
-        <div className="flex items-center space-x-4">
-          <button
-            className="hover:text-gray-300 flex items-center"
-            onClick={() => setIsHowItWorksVisible(true)}
-          >
-            <HelpCircle className="size-5 mr-1" />
-            How it works
-          </button>
-
-          <button
-            className="hover:text-gray-300 flex items-center"
-            onClick={handleLoginClick}
-          >
-            <LogIn className="size-6 mr-1" />
-            Login
-          </button>
-        </div>
-      </header>
-
-      {isHowItWorksVisible && (
-        <HowItWorks
-          isVisible={isHowItWorksVisible}
-          onClose={() => setIsHowItWorksVisible(false)}
-        />
-      )}
-      {isLoginFormVisible && (
-        <LoginForm onClose={() => setIsLoginFormVisible(false)} />
-      )}
-    </>
+    <header className="site-header no-print">
+      <Link to="/" className="brand">
+        <span className="brand-icon">
+          <ChefHat size={27} />
+        </span>
+        <span>
+          Kuya Bert’s<small>KITCHENETTE</small>
+        </span>
+      </Link>
+      <Link
+        className="staff-link"
+        to={
+          user
+            ? user.role === "admin"
+              ? "/admin-page"
+              : "/cashier-screen"
+            : "/login"
+        }
+      >
+        <LogIn size={17} />
+        {user ? "Staff dashboard" : "Staff login"}
+      </Link>
+    </header>
   );
 }
-
-export default Header;

@@ -1,70 +1,47 @@
-import { createContext, useContext, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
+import { api } from "../lib/api";
 
 const AuthContext = createContext(null);
-
-export const AuthProvider = ({ children }) => {
-  const [sessions, setSessions] = useState(() => {
-    const storedSessions = sessionStorage.getItem("sessions");
-    console.log("Init sessions:", storedSessions);
-    return storedSessions ? JSON.parse(storedSessions) : {};
-  });
-  const [currentEmail, setCurrentEmail] = useState(() => {
-    const storedEmail = sessionStorage.getItem("currentEmail");
-    console.log("Init currentEmail:", storedEmail);
-    return storedEmail || null;
-  });
-
-  const login = (role, email) => {
-    const updatedSessions = {
-      ...sessions,
-      [email]: { role, authenticated: true },
-    };
-    console.log("Login:", { email, role, updatedSessions });
-    setSessions(updatedSessions);
-    setCurrentEmail(email);
-    sessionStorage.setItem("sessions", JSON.stringify(updatedSessions));
-    sessionStorage.setItem("currentEmail", email);
-    return role;
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const refreshUser = useCallback(async () => {
+    try {
+      const data = await api("/auth/me");
+      setUser(data.user);
+      return data.user;
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+  useEffect(() => {
+    refreshUser().catch(() => setUser(null));
+    const expired = () => setUser(null);
+    window.addEventListener("session-expired", expired);
+    return () => window.removeEventListener("session-expired", expired);
+  }, [refreshUser]);
+  const login = async (email, password) => {
+    const data = await api("/auth/login", {
+      method: "POST",
+      body: { email, password },
+    });
+    setUser(data.user);
+    return data.user;
   };
-
-  const logout = (email) => {
-    const newSessions = { ...sessions };
-    delete newSessions[email];
-    setSessions(newSessions);
-    if (currentEmail === email) setCurrentEmail(null);
-    sessionStorage.setItem("sessions", JSON.stringify(newSessions));
-    sessionStorage.setItem(
-      "currentEmail",
-      currentEmail === email ? null : currentEmail
-    );
+  const logout = async () => {
+    await api("/auth/logout", { method: "POST", body: {} });
+    setUser(null);
   };
-
-  const isAuthenticated = (email) => {
-    const authStatus = !!sessions[email]?.authenticated;
-    console.log(`Is ${email} authenticated?`, authStatus);
-    return authStatus;
-  };
-
-  const getRole = (email) => {
-    const role = sessions[email]?.role || null;
-    console.log(`Role for ${email}:`, role);
-    return role;
-  };
-
   return (
-    <AuthContext.Provider
-      value={{
-        sessions,
-        login,
-        logout,
-        isAuthenticated,
-        getRole,
-        currentEmail,
-      }}
-    >
+    <AuthContext.Provider value={{ user, loading, login, logout, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );
-};
-
+}
 export const useAuth = () => useContext(AuthContext);
