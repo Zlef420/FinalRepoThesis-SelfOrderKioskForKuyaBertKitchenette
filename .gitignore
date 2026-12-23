@@ -34,3 +34,5 @@ data/
 backups/
 coverage/
 
+# Supabase CLI cache
+supabase/.temp/
